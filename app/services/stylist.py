@@ -99,9 +99,8 @@ def _describe(item: Item) -> str:
             item.category.name + (f" / {item.subcategory}" if item.subcategory else "")]
     if item.color_name or item.color_hex:
         bits.append(f"colour {item.color_name or item.color_hex}")
-    for label, value in (("fabric", item.fabric), ("brand", item.brand)):
-        if value:
-            bits.append(f"{label} {value}")
+    if item.fabric:  # no brand: suggestions are shown to guests, who don't see brands
+        bits.append(f"fabric {item.fabric}")
     if item.season_list:
         bits.append("seasons " + ", ".join(item.season_list))
     if item.tags:

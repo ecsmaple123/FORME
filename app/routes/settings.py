@@ -19,7 +19,7 @@ def render_settings(request: Request, session: Session, *, find: str = "", place
         "counts": library.category_counts(session),
         "stylist_ready": stylist.available(), "model": ai.model(),
         "taste": stylist.counts(session), "forgot": forgot,
-        "home": request.state.home, "has_password": auth.has_password(),
+        "home": request.state.home, "has_password": auth.has_password(), "is_open": auth.is_open(),
         "public_url": auth.public_address(), "access_error": access_error,
         "access_saved": access_saved, "min_length": auth.MIN_LENGTH,
     }, status_code=status_code)

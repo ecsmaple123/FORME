@@ -1,5 +1,5 @@
 """Command line: python -m app {serve|migrate|backup|restore FILE|rebuild-images|cleanup|
-cutout-worker|cutout-batch|cutouts [retry|redo]|recolor|password [set|remove]}"""
+cutout-worker|cutout-batch|cutouts [retry|redo]|recolor|password [set|remove|open]}"""
 import logging
 import sys
 import threading
@@ -77,11 +77,15 @@ def main(argv) -> int:
                 return 1
         elif action == "remove":
             auth.remove_password()
+        elif action == "open":
+            auth.open_to_all()
         elif action:
-            print("usage: python -m app password [set|remove]", file=sys.stderr)
+            print("usage: python -m app password [set|remove|open]", file=sys.stderr)
             return 2
-        print("password: set" if auth.has_password() else "password: not set (no outside access)")
-        return 0 if auth.has_password() else 1
+        print({"open": "password: none, open to anyone with the link (view only)",
+               "password": "password: set",
+               "closed": "password: not set (no outside access)"}[auth.mode()])
+        return 1 if auth.mode() == "closed" else 0
     print(__doc__, file=sys.stderr)
     return 2
 

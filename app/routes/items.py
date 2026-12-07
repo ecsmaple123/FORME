@@ -50,7 +50,7 @@ def index(request: Request, q: str = "", category: str = "", sort: str = "new",
     """All items, grouped by category in the order set in Settings (one category: no grouping)."""
     category_id = int(category) if category.isdigit() else None
     sort = sort if sort in library.SORTS else "new"
-    items = library.search_items(session, q, category_id, sort)
+    items = library.search_items(session, q, category_id, sort, brands=request.state.home)
     categories = library.list_categories(session)
     ctx = {"items": items, "q": q, "category_id": category_id, "sort": sort,
            "groups": library.group_by_category(items, categories)}

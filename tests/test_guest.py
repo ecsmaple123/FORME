@@ -73,3 +73,60 @@ def test_guests_make_their_own_outfits(client, guest):
     assert "Edit in Studio" in client.get(f"/outfits/{gid}").text
     client.post(f"/outfits/{gid}/delete")
     assert _outfit(gid) is None
+
+
+def _brand(item_id, brand="Loro Piana", url="https://ca.loropiana.com/en/p/coat"):
+    from sqlmodel import Session
+
+    from app.db import get_engine
+    from app.models import Item
+
+    with Session(get_engine()) as session:
+        item = session.get(Item, item_id)
+        item.brand, item.source_url = brand, url
+        session.add(item)
+        session.commit()
+
+
+def test_guests_never_see_brands_or_store_links(client, guest):
+    coat = _item(client)
+    _brand(coat)
+    assert "Loro Piana" in client.get(f"/items/{coat}").text
+    assert "Coat" in client.get("/closet?q=loro").text
+    for path in (f"/items/{coat}", "/closet", "/studio", "/", "/outfits"):
+        page = guest.get(path).text.lower()
+        assert "loro" not in page and "piana" not in page, path
+    assert "Coat" not in guest.get("/closet?q=loro").text
+    assert "Coat" in guest.get("/closet?q=coat").text
+
+
+def test_open_to_anyone_needs_no_password(client, settings):
+    from app.services import auth
+
+    from .test_auth import _set_password
+
+    coat = _item(client)
+    _set_password(client)
+    assert client.post("/settings/access/open", follow_redirects=False).status_code == 303
+    assert auth.mode() == "open" and not auth.has_password()
+    assert "Open to anyone with the link" in client.get("/settings").text
+    with TestClient(create_app(), base_url="https://testserver", client=(settings.host, 41000),
+                    headers={"cf-connecting-ip": "203.0.113.9", "cf-ray": "abc"}) as anyone:
+        for path in ("/", "/closet", f"/items/{coat}", "/studio", "/stylist", "/settings"):
+            assert anyone.get(path, follow_redirects=False).status_code == 200, path
+        assert anyone.get("/login?next=/closet", follow_redirects=False).headers["location"] == "/closet"
+        assert "Log out" not in anyone.get("/settings").text
+        # still view only, and only home can change the access
+        assert anyone.get(f"/items/{coat}/edit").status_code == 403
+        assert anyone.post("/settings/password/remove").status_code == 403
+        assert anyone.post("/settings/access/open").status_code == 403
+        assert anyone.post("/settings/password", data={"password": "x" * 9,
+                                                       "confirm": "x" * 9}).status_code == 403
+        assert auth.mode() == "open"
+        _set_password(client)  # a password closes the open door again
+        assert auth.mode() == "password"
+        assert anyone.get("/closet", follow_redirects=False).status_code == 303
+        client.post("/settings/access/open")
+        client.post("/settings/password/remove")
+        assert auth.mode() == "closed"
+        assert anyone.get("/closet", follow_redirects=False).status_code == 303

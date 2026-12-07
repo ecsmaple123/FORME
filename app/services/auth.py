@@ -3,6 +3,8 @@
 - At home (an address in WARDROBE_HOME_NET, not through the tunnel) no login is needed, as before.
 - From anywhere else every page, photo and action needs the one shared password. Until a password
   is set in Settings, outside visits are refused.
+- Or the owner opens it to anyone with the link (`outside_open` setting, no password): outside
+  visitors come straight in as view-only guests. Setting a password closes that again.
 - The tunnel (cloudflared on the Pi) connects from the Pi itself and adds Cf-* headers, so its
   requests never count as home, even though they come from a local address.
 - The password is stored as a PBKDF2-SHA256 hash in the `setting` table. Being logged in is a
@@ -25,6 +27,7 @@ from ..db import get_engine
 from ..models import Setting
 
 COOKIE = "forme_auth"
+OPEN_KEY = "outside_open"
 MAX_AGE = 30 * 24 * 3600
 MIN_LENGTH = 8
 ITERATIONS = 150_000  # about 0.3 s on the Pi; slows down guessing
@@ -32,7 +35,7 @@ TUNNEL_HEADERS = ("cf-connecting-ip", "cf-ray", "cdn-loop")
 WINDOW, PER_ADDRESS, OVERALL = 15 * 60, 5, 20
 
 _lock = threading.Lock()
-_cache: Dict[str, object] = {}  # {"engine": ..., "hash": str, "secret": str}, like prefs
+_cache: Dict[str, object] = {}  # {"engine": ..., "hash": str, "secret": str, "open": bool}
 _failures: Dict[str, List[float]] = {}
 
 
@@ -79,20 +82,24 @@ def _load() -> Tuple[str, str]:
                     session.add(secret)
                     session.commit()
                     session.refresh(secret)
-                _cache.update(engine=engine, hash=hashed.value if hashed else "", secret=secret.value)
+                opened = session.get(Setting, OPEN_KEY)
+                _cache.update(engine=engine, hash=hashed.value if hashed else "", secret=secret.value,
+                              open=bool(opened and opened.value == "1"))
         return _cache["hash"], _cache["secret"]
 
 
-def _store(value: Optional[str]) -> None:
+def _put(**values: Optional[str]) -> None:
+    """Write settings rows (None deletes the row), then drop the cache."""
     with Session(get_engine()) as session:
-        row = session.get(Setting, "auth_password")
-        if value is None:
-            if row is not None:
-                session.delete(row)
-        else:
-            row = row or Setting(key="auth_password")
-            row.value = value
-            session.add(row)
+        for key, value in values.items():
+            row = session.get(Setting, key)
+            if value is None:
+                if row is not None:
+                    session.delete(row)
+            else:
+                row = row or Setting(key=key)
+                row.value = value
+                session.add(row)
         session.commit()
     with _lock:
         _cache.clear()
@@ -100,6 +107,18 @@ def _store(value: Optional[str]) -> None:
 
 def has_password() -> bool:
     return bool(_load()[0])
+
+
+def is_open() -> bool:
+    """Open to anyone with the link: no password, outside visitors are view-only guests."""
+    _load()
+    with _lock:
+        return bool(_cache.get("open"))
+
+
+def mode() -> str:
+    """'open', 'password' or 'closed' (outside access)."""
+    return "open" if is_open() else "password" if has_password() else "closed"
 
 
 def _hash(password: str, salt: bytes, iterations: int = ITERATIONS) -> str:
@@ -123,11 +142,17 @@ def set_password(password: str, confirm: str) -> None:
         raise AuthError("That password is too long.")
     if password != confirm:
         raise AuthError("The two passwords don't match.")
-    _store(_hash(password, secrets.token_bytes(16)))
+    _put(**{"auth_password": _hash(password, secrets.token_bytes(16)), OPEN_KEY: None})
 
 
 def remove_password() -> None:
-    _store(None)
+    """Close outside access (no password, not open)."""
+    _put(**{"auth_password": None, OPEN_KEY: None})
+
+
+def open_to_all() -> None:
+    """No password: anyone with the link may look (view only). Logs out every password session."""
+    _put(**{"auth_password": None, OPEN_KEY: "1"})
 
 
 def _sign(expires: int, hashed: str, secret: str) -> str:

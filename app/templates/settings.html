@@ -12,10 +12,12 @@
   <p>From outside the home network you can look around the closet and make outfits in the
     <a href="/studio">Studio</a> or with the <a href="/stylist">Stylist</a>. Adding or changing
     clothes, categories and settings only works at home.</p>
+  {% if has_password %}
   <form method="post" action="/logout" class="actions">
     <span class="muted small">You're logged in on this device for 30 days.</span>
     <button type="submit" class="ghost">Log out</button>
   </form>
+  {% endif %}
 </section>
 {% else %}
 <div class="settings">
@@ -122,10 +124,11 @@
     <p class="muted small">The public address (Cloudflare tunnel) isn't running.</p>
     {% endif %}
     <p class="muted small">
-      {% if has_password %}Away from home, FORME asks for this password. At home it doesn't.
-      {% else %}No password yet, so FORME can't be opened from outside your home network. Set one to allow it.{% endif %}
-      Visitors with the password can look at the closet and make outfits, but not change the closet,
-      the categories or these settings.</p>
+      {% if is_open %}<strong>Open to anyone with the link</strong>, no password. Set a password to close it.
+      {% elif has_password %}Away from home, FORME asks for this password. At home it doesn't.
+      {% else %}No password yet, so FORME can't be opened from outside your home network. Set one, or open it to anyone, to allow it.{% endif %}
+      Visitors from outside can look at the closet and make outfits, but not change the closet,
+      the categories or these settings, and they don't see brands or store links.</p>
     {% if access_error %}<p class="error" role="alert">{{ access_error }}</p>{% endif %}
     {% if access_saved %}<p class="flash">Saved.</p>{% endif %}
     <form method="post" action="/settings/password" class="stack access-form">
@@ -139,6 +142,18 @@
           onsubmit="return confirm('Remove the password? FORME stops opening outside your home network.')">
       <span class="muted small">Changing or removing the password logs everyone out.</span>
       <button type="submit" class="danger">Remove password</button>
+    </form>
+    {% endif %}
+    {% if is_open %}
+    <form method="post" action="/settings/password/remove" class="actions"
+          onsubmit="return confirm('Close outside access? The public link stops working until you set a password or open it again.')">
+      <button type="submit" class="danger">Close outside access</button>
+    </form>
+    {% else %}
+    <form method="post" action="/settings/access/open" class="actions"
+          onsubmit="return confirm('Open FORME to anyone with the link, with no password? They can look and make outfits, not change anything.')">
+      <span class="muted small">Or let anyone with the link in, view only, with no password.</span>
+      <button type="submit" class="ghost">Open to anyone</button>
     </form>
     {% endif %}
   </section>

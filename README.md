@@ -79,9 +79,16 @@ FastAPI + SQLite + Jinja/HTMX, running as a systemd **user** service. No Docker,
 | `./wardrobe.sh update` | backup → `git pull` (if there's a remote) → pip install → migrate → restart |
 | `./wardrobe.sh rebuild-images` | regenerate display images and thumbnails from the kept originals |
 | `./wardrobe.sh test` | run the test suite |
+| `./wardrobe.sh password` / `password set` / `password open` / `password remove` | outside access: show it / require a password / open to anyone with the link, no password / closed |
+| `./wardrobe.sh tunnel on` / `off` / `status` | the public address (Cloudflare quick tunnel) |
 | `./wardrobe.sh remove` | stop + disable + delete the service and backup-timer units (data and code stay) |
 
 `start`/`restart` also install and enable the cutout worker (`wardrobe-cutout.service`) and the daily backup timer. The service starts at boot (lingering is on for `claude`) and restarts if it crashes.
+
+**Outside access** (Settings > Outside access, at home): visitors through the public address are
+view-only guests: they can look and make outfits but not change the closet, categories or settings,
+and they never see brands or store links (brand search is off for them too, and the stylist is never
+told brands). Either they need the shared password, or the owner opens it to anyone with the link.
 
 ## Backups
 A backup runs **every day at about 04:45** (`wardrobe-backup.timer`, 30 min after matrix-hub's).

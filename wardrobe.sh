@@ -2,7 +2,7 @@
 # Control script for the wardrobe app (systemd user service). Run on the Pi.
 #   ./wardrobe.sh start|stop|restart|status|logs [-f]|cutout-logs [-f]|cutouts [retry|redo]|
 #                 backup|restore FILE|update|rebuild-images|test|remove|
-#                 password [set|remove]|tunnel on|off|status
+#                 password [set|remove|open]|tunnel on|off|status
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
@@ -140,7 +140,7 @@ case "${1:-}" in
   tunnel)
     case "${2:-status}" in
       on)
-        "$PY" -m app password >/dev/null || { echo "set a password first (Settings > Outside access, or ./wardrobe.sh password set)" >&2; exit 1; }
+        "$PY" -m app password >/dev/null || { echo "set a password or open access first (Settings > Outside access, or ./wardrobe.sh password set|open)" >&2; exit 1; }
         fetch_cloudflared
         mkdir -p "$UNIT_DIR"
         sed -e "s|@DIR@|$PWD|g" -e "s|@URL@|$(url)|g" "deploy/$TUNNEL" > "$UNIT_DIR/$TUNNEL"

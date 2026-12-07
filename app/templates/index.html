@@ -15,7 +15,7 @@
     {% endfor %}
   </div>
   <div class="searchrow">
-    <input id="q" type="search" name="q" value="{{ q }}" placeholder="Search name, fabric, brand or tag"
+    <input id="q" type="search" name="q" value="{{ q }}" placeholder="Search name, fabric{{ ', brand' if request.state.home }} or tag"
            autocomplete="off">
     <select name="sort" aria-label="Sort within each category">
       {% for key, label in SORTS.items() %}

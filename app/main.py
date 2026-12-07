@@ -40,7 +40,8 @@ class UploadLimit:
 
 class LoginRequired:
     """Outside the home network every request needs the password (see services/auth.py), except
-    the login page and the static files it uses. Sets request.state.home for the templates.
+    the login page and the static files it uses, or when the owner opened it to anyone with the
+    link. Sets request.state.home for the templates.
 
     Visitors from outside are guests: they can look at everything and make outfits (Studio, the
     stylist), but not change the closet, the categories, the settings or the stylist's memory."""
@@ -60,7 +61,7 @@ class LoginRequired:
         request = Request(scope)
         home = auth.is_home(request.client.host if request.client else "", request.headers)
         scope.setdefault("state", {})["home"] = home
-        if not (home or scope["path"].startswith(self.OPEN)
+        if not (home or scope["path"].startswith(self.OPEN) or auth.is_open()
                 or auth.signed_in(request.cookies.get(auth.COOKIE))):
             target = "/login"
             if request.method in ("GET", "HEAD") and scope["path"] != "/":

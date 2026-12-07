@@ -136,3 +136,12 @@ def test_cli_password(settings, monkeypatch, capsys):
     assert main(["app", "password", "set"]) == 0 and auth.check_password(PASSWORD)
     assert main(["app", "password", "remove"]) == 1 and not auth.has_password()
     assert "not set" in capsys.readouterr().out
+
+
+def test_cli_password_open(settings, capsys):
+    from app.__main__ import main
+
+    assert main(["app", "password", "open"]) == 0 and auth.mode() == "open"
+    assert "open to anyone" in capsys.readouterr().out
+    assert main(["app", "password"]) == 0
+    assert main(["app", "password", "remove"]) == 1 and auth.mode() == "closed"

@@ -198,6 +198,20 @@ PC mirror: `C:\pi-work\wardrobe`. How to use it: README.md. Original plan: PLAN.
   Backup before: wardrobe-20261028-154630. No migration (source is a free string).
   Note: the owner on the VPN or mobile data is a guest too; per-person logins would be the fix.
 
+- **2026-12-07: open to anyone, no brands for guests** (user: "remove the password, hide the brands of
+  items on this version"). New outside-access mode **open** (setting `outside_open`, no password):
+  outside visitors come straight in as view-only guests (same limits as before). Modes are now
+  open / password / closed (`auth.mode()`); setting a password closes open mode, "Remove password" /
+  "Close outside access" closes everything. Settings has an "Open to anyone" button; CLI
+  `./wardrobe.sh password open`; `tunnel on` accepts open or password. Guests never see brands:
+  hidden on the item page (with the store link, whose domain names the brand), not in the Studio
+  tray filter, brand search off for them (`search_items(brands=False)`); the stylist prompt no longer
+  includes brands at all, since its suggestions are shown to guests too. Checked the live data: brands
+  appear only in `item.brand` and 6 `source_url`s (not in names, notes, tags or stylist text).
+  135 tests (open mode + brand tests in test_guest.py, CLI in test_auth.py). No migration.
+  Flagged to the user: anyone with the link can use the stylist (Gemini free quota) and save
+  guest outfits.
+
 ## Where things stand (2026-10-25, end of session)
 - Everything is live and committed. Code pushed up to FORME 80d6561; this notes update is on the Pi
   only (push with the next change). No open bugs.

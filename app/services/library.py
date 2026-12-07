@@ -543,7 +543,8 @@ def get_item(session: Session, item_id: int) -> Optional[Item]:
 
 
 def search_items(session: Session, q: str = "", category_id: Optional[int] = None,
-                 sort: str = "new") -> List[Item]:
+                 sort: str = "new", brands: bool = True) -> List[Item]:
+    """brands=False: the search ignores brands (guests don't see them)."""
     stmt = select(Item).options(selectinload(Item.category), selectinload(Item.tags),
                                 selectinload(Item.photos))
     if category_id:
@@ -553,12 +554,8 @@ def search_items(session: Session, q: str = "", category_id: Optional[int] = Non
         like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         tagged = select(ItemTag.item_id).join(Tag, Tag.id == ItemTag.tag_id).where(
             Tag.name.ilike(like, escape="\\"))
-        stmt = stmt.where(or_(
-            Item.name.ilike(like, escape="\\"),
-            Item.fabric.ilike(like, escape="\\"),
-            Item.brand.ilike(like, escape="\\"),
-            Item.id.in_(tagged),
-        ))
+        fields = [Item.name, Item.fabric] + ([Item.brand] if brands else [])
+        stmt = stmt.where(or_(*[f.ilike(like, escape="\\") for f in fields], Item.id.in_(tagged)))
     if sort == "name":
         stmt = stmt.order_by(func.lower(Item.name), Item.id)
     elif sort == "old":

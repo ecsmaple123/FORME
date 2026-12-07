@@ -34,7 +34,7 @@ def _login_page(request: Request, *, next_url: str, error: str = "", status_code
 @router.get("/login", response_class=HTMLResponse)
 def login_page(request: Request, next: str = "/"):
     next_url = safe_next(next)
-    if request.state.home or auth.signed_in(request.cookies.get(auth.COOKIE)):
+    if request.state.home or auth.is_open() or auth.signed_in(request.cookies.get(auth.COOKIE)):
         return RedirectResponse(next_url, status_code=303)
     return _login_page(request, next_url=next_url)
 
@@ -43,6 +43,8 @@ def login_page(request: Request, next: str = "/"):
 def login(request: Request, password: str = Form(""), next: str = Form("/")):
     next_url = safe_next(next)
     address = auth.client_address(request.client.host if request.client else "", request.headers)
+    if auth.is_open():
+        return RedirectResponse(next_url, status_code=303)
     if not auth.has_password():
         return _login_page(request, next_url=next_url, status_code=403)
     if auth.too_many_tries(address):
@@ -81,4 +83,11 @@ def save_password(request: Request, password: str = Form(""), confirm: str = For
 def remove_password():
     """Turn outside access off (only at home, like every change in Settings)."""
     auth.remove_password()
+    return RedirectResponse("/settings?access=1#access", status_code=303)
+
+
+@router.post("/settings/access/open")
+def open_access():
+    """No password: anyone with the link can look and make outfits (only at home)."""
+    auth.open_to_all()
     return RedirectResponse("/settings?access=1#access", status_code=303)
